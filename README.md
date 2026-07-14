@@ -48,11 +48,11 @@ Use $daily-literature-digest to create a daily literature digest.
 Send it to me@example.com every day at 09:00.
 Use English.
 My keywords are:
-- multi-objective optimization
-- surrogate-assisted optimization
+- conformal prediction
+- uncertainty quantification
 - reinforcement learning
-- building energy
-- HVAC control
+- calibration
+- offline reinforcement learning
 ```
 
 Codex will create a workspace config named `daily-literature-digest.config.json`, run a dry fetch, generate the first digest, send a test/daily email if Gmail is connected, and create the recurring automation.

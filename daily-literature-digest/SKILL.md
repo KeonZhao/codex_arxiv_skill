@@ -32,8 +32,16 @@ Do not read paywalled full text or auto-login to university/publisher sites duri
      "output_dir": "daily-literature-digests",
      "keyword_groups": [
        {
-         "label": "building energy",
-         "terms": ["building energy", "building performance", "HVAC"]
+         "label": "conformal prediction",
+         "terms": ["conformal prediction", "conformal inference", "split conformal"]
+       },
+       {
+         "label": "uncertainty quantification",
+         "terms": ["uncertainty quantification", "predictive uncertainty", "uncertainty estimation"]
+       },
+       {
+         "label": "reinforcement learning",
+         "terms": ["reinforcement learning", "deep reinforcement learning", "offline reinforcement learning"]
        }
      ],
      "publishers": "use defaults",

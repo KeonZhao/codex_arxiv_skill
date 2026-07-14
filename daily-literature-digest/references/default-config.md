@@ -33,20 +33,22 @@ Use these defaults when the user asks for a starter daily literature digest.
   "max_papers": 30,
   "keyword_groups": [
     {
-      "label": "multi-objective optimization",
+      "label": "conformal prediction",
       "terms": [
-        "multi-objective optimization",
-        "multi objective optimization",
-        "multiobjective optimization"
+        "conformal prediction",
+        "conformal inference",
+        "split conformal prediction",
+        "distribution-free prediction intervals"
       ]
     },
     {
-      "label": "surrogate-assisted optimization",
+      "label": "uncertainty quantification",
       "terms": [
-        "surrogate-assisted optimization",
-        "surrogate assisted optimization",
-        "surrogate model optimization",
-        "surrogate models"
+        "uncertainty quantification",
+        "predictive uncertainty",
+        "uncertainty estimation",
+        "epistemic uncertainty",
+        "aleatoric uncertainty"
       ]
     },
     {
@@ -54,17 +56,17 @@ Use these defaults when the user asks for a starter daily literature digest.
       "terms": [
         "reinforcement learning",
         "deep reinforcement learning",
+        "offline reinforcement learning",
         "multi-agent reinforcement learning"
       ]
     },
     {
-      "label": "building design/operation",
+      "label": "calibration and reliable ML",
       "terms": [
-        "building design",
-        "building operation",
-        "building energy",
-        "building performance",
-        "HVAC"
+        "model calibration",
+        "uncertainty calibration",
+        "reliable machine learning",
+        "trustworthy machine learning"
       ]
     }
   ]

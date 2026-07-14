@@ -67,49 +67,41 @@ PUBLISHERS = [
 
 KEYWORD_GROUPS = [
     {
-        "label": "multi-objective optimization",
+        "label": "conformal prediction",
         "terms": [
-            "multi-objective optimization",
-            "multi objective optimization",
-            "multiobjective optimization",
+            "conformal prediction",
+            "conformal inference",
+            "split conformal prediction",
+            "distribution-free prediction intervals",
         ],
     },
     {
-        "label": "surrogate-assisted optimization",
+        "label": "uncertainty quantification",
         "terms": [
-            "surrogate-assisted optimization",
-            "surrogate assisted optimization",
-            "surrogate model optimization",
-            "surrogate models",
+            "uncertainty quantification",
+            "predictive uncertainty",
+            "uncertainty estimation",
+            "epistemic uncertainty",
+            "aleatoric uncertainty",
         ],
     },
     {
         "label": "reinforcement learning",
-        "terms": ["reinforcement learning", "deep reinforcement learning", "multi-agent reinforcement learning"],
-    },
-    {
-        "label": "prefabricated/modular construction",
         "terms": [
-            "prefabricated construction",
-            "prefabricated buildings",
-            "precast components",
-            "modular construction",
-            "off-site construction",
+            "reinforcement learning",
+            "deep reinforcement learning",
+            "offline reinforcement learning",
+            "multi-agent reinforcement learning",
         ],
     },
     {
-        "label": "building design/operation",
+        "label": "calibration and reliable ML",
         "terms": [
-            "building design",
-            "building operation",
-            "sustainable building design",
-            "building energy",
-            "building performance",
+            "model calibration",
+            "uncertainty calibration",
+            "reliable machine learning",
+            "trustworthy machine learning",
         ],
-    },
-    {
-        "label": "HVAC control",
-        "terms": ["HVAC control", "HVAC", "heating ventilation air conditioning", "multi-zone buildings"],
     },
 ]
 
