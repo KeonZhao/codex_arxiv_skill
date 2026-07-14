@@ -24,11 +24,22 @@ from typing import Any
 
 RECIPIENT_EMAIL = ""
 CROSSREF_MAILTO = ""
-LANGUAGE = "zh-CN"
+LANGUAGE = "en-US"
 TIMEZONE = ""
 SCHEDULE_TIME = "09:00"
 DEFAULT_OUTPUT_DIR = Path("daily-literature-digests")
 DEFAULT_STATE_FILE = DEFAULT_OUTPUT_DIR / "state.json"
+DEFAULT_ARCHIVE_COLUMNS = [
+    "title",
+    "keywords",
+    "published_date",
+    "archived_on",
+    "source",
+    "authors",
+    "link",
+    "abstract",
+    "state_key",
+]
 
 PUBLISHERS = [
     {
@@ -104,6 +115,14 @@ KEYWORD_GROUPS = [
         ],
     },
 ]
+
+GOOGLE_SHEETS_ARCHIVE: dict[str, Any] = {
+    "enabled": False,
+    "folder_id": "",
+    "spreadsheet_id": "",
+    "columns": list(DEFAULT_ARCHIVE_COLUMNS),
+    "priority_tabs": [],
+}
 
 EXCLUDED_TITLE_PATTERNS = [
     r"\bcorrection\b",
@@ -198,6 +217,142 @@ def configured_publishers(values: Any) -> list[dict[str, Any]]:
     return publishers
 
 
+def normalize_label(value: Any) -> str:
+    return clean_text(value).casefold()
+
+
+def configured_google_sheets_archive(values: Any) -> dict[str, Any]:
+    if not isinstance(values, dict):
+        return {
+            "enabled": False,
+            "folder_id": "",
+            "spreadsheet_id": "",
+            "columns": list(DEFAULT_ARCHIVE_COLUMNS),
+            "priority_tabs": [],
+        }
+
+    columns = clean_list(values.get("columns")) or list(DEFAULT_ARCHIVE_COLUMNS)
+    priority_tabs: list[dict[str, Any]] = []
+    raw_tabs = values.get("priority_tabs")
+    if isinstance(raw_tabs, list):
+        for index, item in enumerate(raw_tabs, start=1):
+            if not isinstance(item, dict):
+                continue
+            sheet_name = clean_text(item.get("sheet_name"))
+            keyword_group = clean_text(item.get("keyword_group"))
+            if not sheet_name or not keyword_group:
+                continue
+            priority_tabs.append(
+                {
+                    "priority": index,
+                    "sheet_name": sheet_name,
+                    "keyword_group": keyword_group,
+                    "keyword_group_key": normalize_label(keyword_group),
+                }
+            )
+
+    return {
+        "enabled": bool(values.get("enabled")),
+        "folder_id": clean_text(values.get("folder_id")),
+        "spreadsheet_id": clean_text(values.get("spreadsheet_id")),
+        "columns": columns,
+        "priority_tabs": priority_tabs,
+    }
+
+
+def archive_priority_lookup(archive_config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    lookup: dict[str, dict[str, Any]] = {}
+    for item in archive_config.get("priority_tabs", []):
+        key = normalize_label(item.get("keyword_group"))
+        if key and key not in lookup:
+            lookup[key] = item
+    return lookup
+
+
+def ordered_keyword_hits(keyword_hits: Any, archive_config: dict[str, Any]) -> list[str]:
+    priority_lookup = archive_priority_lookup(archive_config)
+    deduped = list(dict.fromkeys(clean_list(keyword_hits)))
+    return sorted(
+        deduped,
+        key=lambda label: (
+            priority_lookup.get(normalize_label(label), {}).get("priority", 10_000),
+            normalize_label(label),
+        ),
+    )
+
+
+def archive_source_label(paper: dict[str, Any]) -> str:
+    return clean_text(paper.get("journal")) or clean_text(paper.get("publisher")) or clean_text(paper.get("source"))
+
+
+def archive_link(paper: dict[str, Any]) -> str:
+    return (
+        clean_text(paper.get("url"))
+        or clean_text(paper.get("open_access_url"))
+        or clean_text(paper.get("pdf_url"))
+    )
+
+
+def build_sheet_archive(papers: list[dict[str, Any]], archive_config: dict[str, Any], archived_on: str) -> dict[str, Any]:
+    columns = clean_list(archive_config.get("columns")) or list(DEFAULT_ARCHIVE_COLUMNS)
+    priority_tabs = archive_config.get("priority_tabs", [])
+    priority_lookup = archive_priority_lookup(archive_config)
+    rows_by_sheet = {item["sheet_name"]: [] for item in priority_tabs}
+    routed_papers: list[dict[str, Any]] = []
+
+    enabled = bool(archive_config.get("enabled")) and bool(priority_tabs) and bool(archive_config.get("spreadsheet_id"))
+    for paper in papers:
+        state_key = clean_text(paper.get("state_key"))
+        if not state_key:
+            continue
+
+        keywords = ordered_keyword_hits(paper.get("keyword_hits", []), archive_config)
+        destination = None
+        for keyword in keywords:
+            destination = priority_lookup.get(normalize_label(keyword))
+            if destination:
+                break
+        if not destination:
+            continue
+
+        row = {
+            "title": clean_text(paper.get("title")),
+            "keywords": "; ".join(keywords),
+            "published_date": clean_text(paper.get("published_date")),
+            "archived_on": archived_on,
+            "source": archive_source_label(paper),
+            "authors": clean_text(paper.get("authors")),
+            "link": archive_link(paper),
+            "abstract": clean_text(paper.get("abstract")),
+            "state_key": state_key,
+        }
+        normalized_row = {column: row.get(column, "") for column in columns}
+        rows_by_sheet[destination["sheet_name"]].append(normalized_row)
+        routed_papers.append(
+            {
+                "state_key": state_key,
+                "title": row["title"],
+                "destination_sheet": destination["sheet_name"],
+                "priority": destination["priority"],
+                "primary_keyword_group": destination["keyword_group"],
+                "keywords": keywords,
+                "row": normalized_row,
+            }
+        )
+
+    return {
+        "enabled": enabled,
+        "folder_id": clean_text(archive_config.get("folder_id")),
+        "spreadsheet_id": clean_text(archive_config.get("spreadsheet_id")),
+        "dedupe_key": "state_key",
+        "header_row": 1,
+        "columns": columns,
+        "priority_tabs": priority_tabs,
+        "rows_by_sheet": rows_by_sheet,
+        "routed_papers": routed_papers,
+    }
+
+
 def read_config(path_value: str | None) -> dict[str, Any]:
     if not path_value:
         return {}
@@ -227,7 +382,7 @@ def float_setting(cli_value: float | None, config: dict[str, Any], key: str, def
 
 def apply_runtime_config(args: argparse.Namespace) -> None:
     config = read_config(getattr(args, "config", None))
-    global RECIPIENT_EMAIL, CROSSREF_MAILTO, LANGUAGE, TIMEZONE, SCHEDULE_TIME, PUBLISHERS, KEYWORD_GROUPS
+    global RECIPIENT_EMAIL, CROSSREF_MAILTO, LANGUAGE, TIMEZONE, SCHEDULE_TIME, PUBLISHERS, KEYWORD_GROUPS, GOOGLE_SHEETS_ARCHIVE
     RECIPIENT_EMAIL = clean_text(config.get("recipient_email"))
     CROSSREF_MAILTO = clean_text(config.get("crossref_mailto")) or RECIPIENT_EMAIL
     LANGUAGE = clean_text(config.get("language")) or LANGUAGE
@@ -240,6 +395,7 @@ def apply_runtime_config(args: argparse.Namespace) -> None:
     configured_sources = configured_publishers(config.get("publishers"))
     if configured_sources:
         PUBLISHERS = configured_sources
+    GOOGLE_SHEETS_ARCHIVE = configured_google_sheets_archive(config.get("google_sheets_archive"))
 
     if args.command == "fetch":
         output_dir = args.output_dir or clean_text(config.get("output_dir")) or str(DEFAULT_OUTPUT_DIR)
@@ -765,10 +921,12 @@ def fetch_candidates(args: argparse.Namespace) -> Path:
             *([{"key": "arxiv", "display": "arXiv", "source_type": "preprint", "url": "https://arxiv.org/"}] if args.include_arxiv else []),
         ],
         "papers": papers,
+        "sheet_archive": build_sheet_archive(papers, GOOGLE_SHEETS_ARCHIVE, run_id),
         "errors": errors,
         "notes": [
             "AI interpretation must be based only on title, abstract, keywords, and metadata in this JSON.",
             "Do not infer research goals, methods, or results when abstract is missing.",
+            "When Google Sheets archiving is enabled, do not call mark-success until the sheet append completes successfully.",
         ],
     }
     write_json(output_path, payload)
@@ -781,6 +939,27 @@ def mark_success(args: argparse.Namespace) -> None:
     data_file = Path(args.data_file)
     state = read_json(state_file, {})
     payload = read_json(data_file, {})
+    archive_config = payload.get("sheet_archive") if isinstance(payload.get("sheet_archive"), dict) else {}
+    archive_enabled = bool(archive_config.get("enabled"))
+    archive_succeeded = args.archive_status == "appended"
+    now = utc_now().isoformat()
+
+    state.update(
+        {
+            "last_run_id": payload.get("run_id"),
+            "last_data_file": str(data_file.resolve()),
+            "last_digest_file": str(Path(args.digest_file).resolve()) if args.digest_file else "",
+            "last_email_status": args.email_status,
+            "last_archive_status": args.archive_status,
+            "updated_utc": now,
+        }
+    )
+
+    if archive_enabled and not archive_succeeded:
+        write_json(state_file, state)
+        print(str(state_file.resolve()))
+        return
+
     seen = {normalize_doi(doi) for doi in state.get("seen_dois", []) if normalize_doi(doi)}
     seen_items = {str(item) for item in state.get("seen_items", []) if item}
     for paper in payload.get("papers", []):
@@ -793,12 +972,7 @@ def mark_success(args: argparse.Namespace) -> None:
             seen_items.add(state_key)
     state.update(
         {
-            "last_success_utc": payload.get("window_until_utc") or utc_now().isoformat(),
-            "last_run_id": payload.get("run_id"),
-            "last_data_file": str(data_file.resolve()),
-            "last_digest_file": str(Path(args.digest_file).resolve()) if args.digest_file else "",
-            "last_email_status": args.email_status,
-            "updated_utc": utc_now().isoformat(),
+            "last_success_utc": payload.get("window_until_utc") or now,
             "seen_dois": sorted(seen)[-2000:],
             "seen_items": sorted(seen_items)[-3000:],
         }
@@ -832,6 +1006,7 @@ def build_parser() -> argparse.ArgumentParser:
     success.add_argument("--data-file", required=True)
     success.add_argument("--digest-file", default="")
     success.add_argument("--email-status", choices=["sent", "failed", "not-configured", "skipped"], default="skipped")
+    success.add_argument("--archive-status", choices=["appended", "failed", "not-configured", "skipped"], default="skipped")
     success.set_defaults(func=mark_success)
     return parser
 

@@ -10,6 +10,7 @@ A Codex skill for setting up a personal daily AI literature digest. It monitors 
 - Summarizes only title, abstract, keywords, subjects, DOI, journal, author, source, and open metadata during unattended daily runs.
 - Writes local archives under `daily-literature-digests/`.
 - Sends the concise digest through the Codex Gmail connector when Gmail is connected.
+- Can also append each day's new papers into an existing Google Sheet archive using `state_key` dedupe.
 - Creates a follow-up list for papers without abstracts, so you can manually log in or provide PDFs for explicit full-text follow-up.
 
 It does not store passwords, log in to publisher websites, bypass paywalls, or run unattended publisher downloads.
@@ -55,7 +56,7 @@ My keywords are:
 - offline reinforcement learning
 ```
 
-Codex will create a workspace config named `daily-literature-digest.config.json`, run a dry fetch, generate the first digest, send a test/daily email if Gmail is connected, and create the recurring automation.
+Codex will create a workspace config named `daily-literature-digest.config.json`, run a dry fetch, generate the first digest, send a test/daily email if Gmail is connected, optionally append new rows to a configured Google Sheet archive, and create the recurring automation.
 
 ## Generated Workspace Files
 

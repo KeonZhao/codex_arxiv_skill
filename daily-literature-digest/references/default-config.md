@@ -23,10 +23,44 @@ Use these defaults when the user asks for a starter daily literature digest.
 {
   "recipient_email": "user@example.com",
   "crossref_mailto": "user@example.com",
-  "language": "zh-CN",
-  "timezone": "Europe/London",
+  "language": "en-US",
+  "timezone": "America/New_York",
   "schedule_time": "09:00",
   "output_dir": "daily-literature-digests",
+  "google_sheets_archive": {
+    "enabled": true,
+    "folder_id": "GOOGLE_DRIVE_FOLDER_ID",
+    "spreadsheet_id": "GOOGLE_SHEETS_SPREADSHEET_ID",
+    "columns": [
+      "title",
+      "keywords",
+      "published_date",
+      "archived_on",
+      "source",
+      "authors",
+      "link",
+      "abstract",
+      "state_key"
+    ],
+    "priority_tabs": [
+      {
+        "sheet_name": "1 Conformal Prediction",
+        "keyword_group": "conformal prediction"
+      },
+      {
+        "sheet_name": "2 Reinforcement learning",
+        "keyword_group": "reinforcement learning"
+      },
+      {
+        "sheet_name": "3 Calibration and Reliable ML",
+        "keyword_group": "calibration and reliable ML"
+      },
+      {
+        "sheet_name": "4 Uncertainty Quantification",
+        "keyword_group": "uncertainty quantification"
+      }
+    ]
+  },
   "include_arxiv": true,
   "rows": 20,
   "arxiv_rows": 25,

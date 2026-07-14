@@ -16,7 +16,7 @@ Do not read paywalled full text or auto-login to university/publisher sites duri
 1. Confirm or infer the user's settings:
    - Recipient email for the digest.
    - Research keywords, grouped by theme when useful.
-   - Language: ask if unclear; default to `zh-CN`.
+   - Language: ask if unclear; default to `en-US`.
    - Timezone: ask if unclear; otherwise use the user's local timezone.
    - Schedule time: default to `09:00`.
    - Sources: default to Elsevier, Springer Nature, Wiley, Taylor & Francis/Routledge, and arXiv.
@@ -26,10 +26,44 @@ Do not read paywalled full text or auto-login to university/publisher sites duri
    {
      "recipient_email": "user@example.com",
      "crossref_mailto": "user@example.com",
-     "language": "zh-CN",
-     "timezone": "Europe/London",
+     "language": "en-US",
+     "timezone": "America/New_York",
      "schedule_time": "09:00",
      "output_dir": "daily-literature-digests",
+     "google_sheets_archive": {
+       "enabled": true,
+       "folder_id": "GOOGLE_DRIVE_FOLDER_ID",
+       "spreadsheet_id": "GOOGLE_SHEETS_SPREADSHEET_ID",
+       "columns": [
+         "title",
+         "keywords",
+         "published_date",
+         "archived_on",
+         "source",
+         "authors",
+         "link",
+         "abstract",
+         "state_key"
+       ],
+       "priority_tabs": [
+         {
+           "sheet_name": "1 Conformal Prediction",
+           "keyword_group": "conformal prediction"
+         },
+         {
+           "sheet_name": "2 Reinforcement learning",
+           "keyword_group": "reinforcement learning"
+         },
+         {
+           "sheet_name": "3 Calibration and Reliable ML",
+           "keyword_group": "calibration and reliable ML"
+         },
+         {
+           "sheet_name": "4 Uncertainty Quantification",
+           "keyword_group": "uncertainty quantification"
+         }
+       ]
+     },
      "keyword_groups": [
        {
          "label": "conformal prediction",
@@ -66,11 +100,18 @@ Do not read paywalled full text or auto-login to university/publisher sites duri
    - Call Gmail profile if Gmail tools are available.
    - If Gmail is connected, send a concise email body with the full local Markdown path.
    - If Gmail is unavailable, do not ask for SMTP credentials; tell the user to connect Gmail and record email status as `not-configured` or `failed`.
-8. Mark success only after the Markdown archive exists:
+8. If `google_sheets_archive.enabled` is true:
+   - Verify the target spreadsheet metadata and exact tab names before editing.
+   - Normalize the four target tabs to the configured shared header schema while preserving existing rows.
+   - Read the `state_key` column from each target tab and treat it as the dedupe key.
+   - Append only rows from the JSON `sheet_archive.rows_by_sheet` payload whose `state_key` is not already present.
+   - Keep the existing sheet style except for a consistent header row and frozen first row.
+   - Record sheet archive status as `appended`, `failed`, or `not-configured`.
+9. Mark success only after the Markdown archive exists and the Google Sheet append succeeds when archiving is enabled:
    ```powershell
-   python scripts\daily_literature_digest.py --config daily-literature-digest.config.json mark-success --data-file <JSON_PATH> --digest-file <DIGEST_PATH> --email-status <sent|failed|not-configured>
+   python scripts\daily_literature_digest.py --config daily-literature-digest.config.json mark-success --data-file <JSON_PATH> --digest-file <DIGEST_PATH> --email-status <sent|failed|not-configured> --archive-status <appended|failed|not-configured|skipped>
    ```
-9. Create a Codex cron automation at the user's configured local time. For 09:00 daily:
+10. Create a Codex cron automation at the user's configured local time. For 09:00 daily:
    ```text
    FREQ=DAILY;BYHOUR=9;BYMINUTE=0;BYSECOND=0
    ```
@@ -94,7 +135,8 @@ The automation prompt must include:
 - Recipient email, digest language, schedule time, timezone, and output directory.
 - Instruction to summarize abstracts/open metadata only during the unattended run.
 - Instruction to use Gmail connector if available.
-- Instruction to call `mark-success` with `sent`, `failed`, or `not-configured`.
+- Instruction to verify the configured Google Sheet and append only unseen `state_key` rows when sheet archiving is enabled.
+- Instruction to call `mark-success` with both `email-status` and `archive-status`.
 - A warning that local Codex automations may not run if the computer is asleep or the local runner is not active.
 
 ## Full-Text Follow-Up
